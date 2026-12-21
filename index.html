@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Nueva actividad</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: system-ui, sans-serif;
+      background: var(--tg-theme-bg-color, #f3f5f8);
+      color: var(--tg-theme-text-color, #202938);
+    }
+
+    main {
+      max-width: 460px;
+      margin: auto;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 0 0 22px;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin: 16px 0 7px;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px;
+      border: 1px solid var(--tg-theme-hint-color, #d6dae0);
+      border-radius: 10px;
+      background: var(--tg-theme-secondary-bg-color, white);
+      color: var(--tg-theme-text-color, #202938);
+      font-family: inherit;
+      font-size: 16px;
+      appearance: auto;
+    }
+
+    .horario {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    button {
+      margin-top: 24px;
+      width: 100%;
+      min-height: 50px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--tg-theme-button-color, #267ac5);
+      color: var(--tg-theme-button-text-color, white);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+    }
+
+    .nota {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--tg-theme-hint-color, #667085);
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    #estado {
+      font-size: 14px;
+      line-height: 1.5;
+      margin-top: 14px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main>
+
+  <h1>➕ Nueva actividad</h1>
+
+  <form id="formulario">
+
+    <label for="persona">Persona</label>
+
+    <select id="persona" required>
+
+      <option value="">Selecciona una persona</option>
+      <option value="HIJO_1">Hijo/a mayor</option>
+      <option value="HIJO_2">Hijo/a menor</option>
+      <option value="FAMILIA">Toda la familia</option>
+
+    </select>
+
+    <label for="titulo">Actividad</label>
+
+    <input
+      id="titulo"
+      type="text"
+      required
+      maxlength="150"
+      placeholder="Nombre de la actividad">
+
+    <label for="fecha">Fecha</label>
+
+    <input
+      id="fecha"
+      type="date"
+      required>
+
+    <div class="horario">
+
+      <div>
+
+        <label for="inicio">Hora de inicio</label>
+
+        <input
+          id="inicio"
+          type="time"
+          step="60"
+          required>
+
+      </div>
+
+      <div>
+
+        <label for="fin">Hora de fin</label>
+
+        <input
+          id="fin"
+          type="time"
+          step="60"
+          required>
+
+      </div>
+
+    </div>
+
+    <label for="lugar">Lugar (opcional)</label>
+
+    <input
+      id="lugar"
+      type="text"
+      maxlength="200"
+      placeholder="Lugar de la actividad">
+
+    <button id="enviar" type="submit">
+
+      Solicitar aprobación
+
+    </button>
+
+    <p class="nota">
+
+      La actividad se enviará al asistente
+      para solicitar su aprobación.
+
+      No se creará directamente en el calendario.
+
+    </p>
+
+    <div id="estado" role="status" aria-live="polite"></div>
+
+  </form>
+
+</main>
+
+<script>
+
+  const tg = window.Telegram?.WebApp;
+
+  const formulario =
+    document.getElementById('formulario');
+
+  const boton =
+    document.getElementById('enviar');
+
+  const estado =
+    document.getElementById('estado');
+
+  const valor = id =>
+    document.getElementById(id).value.trim();
+
+  function fechaMadrid() {
+
+    const partes = new Intl.DateTimeFormat(
+
+      'en-CA',
+
+      {
+
+        timeZone: 'Europe/Madrid',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+
+      }
+
+    ).formatToParts(new Date());
+
+    const obtener = tipo =>
+
+      partes.find(p => p.type === tipo).value;
+
+    return [
+
+      obtener('year'),
+      obtener('month'),
+      obtener('day')
+
+    ].join('-');
+
+  }
+
+  document.getElementById('fecha').min =
+    fechaMadrid();
+
+  if (tg) {
+
+    tg.ready();
+
+    tg.expand();
+
+  }
+
+  formulario.addEventListener('submit', event => {
+
+    event.preventDefault();
+
+    estado.textContent = '';
+
+    const datos = {
+
+      version: 'AF-ACTIVIDAD-136-1',
+
+      persona: valor('persona'),
+
+      titulo: valor('titulo'),
+
+      fecha: valor('fecha'),
+
+      hora_inicio: valor('inicio'),
+
+      hora_fin: valor('fin'),
+
+      lugar: valor('lugar')
+
+    };
+
+    if (
+
+      !['HIJO_1', 'HIJO_2', 'FAMILIA']
+        .includes(datos.persona)
+
+    ) {
+
+      estado.textContent =
+        'Selecciona una persona.';
+
+      return;
+
+    }
+
+    if (
+
+      !datos.titulo ||
+
+      /[|\r\n]/.test(datos.titulo) ||
+
+      /^[=+\-@\t]/.test(datos.titulo) ||
+
+      /[|\r\n]/.test(datos.lugar) ||
+
+      /^[=+\-@\t]/.test(datos.lugar)
+
+    ) {
+
+      estado.textContent =
+        'Revisa el nombre y el lugar de la actividad.';
+
+      return;
+
+    }
+
+    if (datos.fecha < fechaMadrid()) {
+
+      estado.textContent =
+        'La fecha no puede ser anterior a hoy.';
+
+      return;
+
+    }
+
+    if (datos.hora_fin <= datos.hora_inicio) {
+
+      estado.textContent =
+        'La hora de fin debe ser posterior al inicio.';
+
+      return;
+
+    }
+
+    if (!tg || tg.platform === 'unknown') {
+
+      estado.textContent =
+
+        'Formulario correcto. En esta vista de prueba ' +
+
+        'no se envían datos. Abre el formulario desde Telegram.';
+
+      return;
+
+    }
+
+    const contenido = JSON.stringify(datos);
+
+    if (new TextEncoder().encode(contenido).length > 4096) {
+
+      estado.textContent =
+        'La actividad es demasiado extensa.';
+
+      return;
+
+    }
+
+    boton.disabled = true;
+
+    estado.textContent =
+      'Enviando solicitud a Telegram...';
+
+    try {
+
+      tg.sendData(contenido);
+
+    } catch (error) {
+
+      boton.disabled = false;
+
+      estado.textContent =
+        'No se ha podido enviar la solicitud.';
+
+    }
+
+  });
+
+</script>
+
+</body>
+</html>
