@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1">
+
+  <title>Añadir tarea</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: system-ui, sans-serif;
+      color: var(--tg-theme-text-color, #172033);
+      background: var(--tg-theme-bg-color, #f3f5f8);
+    }
+
+    main { max-width: 520px; margin: auto; }
+
+    h1 { font-size: 24px; margin: 0 0 18px; }
+
+    form {
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      border-radius: 18px;
+      padding: 18px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 7px;
+      font-size: 14px;
+    }
+
+    .campo { margin-bottom: 17px; }
+
+    input, select {
+      width: 100%;
+      padding: 13px;
+      min-height: 48px;
+      border-radius: 10px;
+      border: 1px solid #aeb8c355;
+      background: var(--tg-theme-bg-color, #f7f8fa);
+      color: var(--tg-theme-text-color, #172033);
+      font-size: 16px;
+      font-family: inherit;
+    }
+
+    small {
+      color: var(--tg-theme-hint-color, #64748b);
+      display: block;
+      margin-top: 6px;
+    }
+
+    button {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: var(--tg-theme-button-color, #16a34a);
+      color: var(--tg-theme-button-text-color, #fff);
+      font-size: 17px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .6; }
+
+    #estado {
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 14px 0 0;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>📝 Añadir tarea</h1>
+
+    <form id="formulario">
+
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo">
+          <option value="TAREA">Tarea</option>
+          <option value="PLAZO">Plazo</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="persona">Persona</label>
+        <select id="persona" required>
+          <option value="FAMILIA">Toda la familia</option>
+          <option value="HIJO_1">Hijo/a mayor</option>
+          <option value="HIJO_2">Hijo/a menor</option>
+          <option value="AMBOS">Ambos hijos</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="titulo">Tarea o plazo</label>
+        <input id="titulo" type="text"
+          maxlength="150"
+          placeholder="Ej. Preparar material escolar"
+          required>
+      </div>
+
+      <div class="campo">
+        <label for="fecha" id="etiquetaFecha">
+          Fecha prevista
+        </label>
+        <input id="fecha" type="date">
+        <small id="ayudaFecha">Opcional</small>
+      </div>
+
+      <div class="campo">
+        <label for="detalle">Detalles (opcional)</label>
+        <input id="detalle" type="text"
+          maxlength="300"
+          placeholder="Información adicional">
+      </div>
+
+      <button id="enviar" type="submit">
+        Guardar tarea
+      </button>
+
+      <p id="estado" role="status"></p>
+
+    </form>
+  </main>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    const formulario = document.getElementById('formulario');
+    const tipo = document.getElementById('tipo');
+    const fecha = document.getElementById('fecha');
+    const enviar = document.getElementById('enviar');
+    const estado = document.getElementById('estado');
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    function actualizarTipo() {
+      const plazo = tipo.value === 'PLAZO';
+
+      fecha.required = plazo;
+
+      document.getElementById('etiquetaFecha').textContent =
+        plazo ? 'Fecha límite' : 'Fecha prevista';
+
+      document.getElementById('ayudaFecha').textContent =
+        plazo ? 'Obligatoria para plazos' : 'Opcional';
+
+      enviar.textContent =
+        plazo ? 'Guardar plazo' : 'Guardar tarea';
+    }
+
+    tipo.addEventListener('change', actualizarTipo);
+    actualizarTipo();
+
+    function textoValido(valor, maximo) {
+      return valor.length <= maximo &&
+        !/^[=+\-@]/.test(valor) &&
+        !/[\u0000-\u001f\u007f]/.test(valor);
+    }
+
+    formulario.addEventListener('submit', event => {
+      event.preventDefault();
+
+      const titulo = document.getElementById('titulo')
+        .value.trim();
+
+      const detalle = document.getElementById('detalle')
+        .value.trim();
+
+      if (!titulo ||
+          !textoValido(titulo, 150) ||
+          !textoValido(detalle, 300)) {
+        estado.textContent = 'Comprueba el título y los detalles.';
+        return;
+      }
+
+      if (tipo.value === 'PLAZO' && !fecha.value) {
+        estado.textContent = 'Indica la fecha límite.';
+        return;
+      }
+
+      const datos = {
+        version: 'AF-TAREA-140-1',
+        persona: document.getElementById('persona').value,
+        tipo: tipo.value,
+        titulo: titulo,
+        fecha: fecha.value,
+        detalle: detalle
+      };
+
+      if (!tg || tg.platform === 'unknown') {
+        estado.textContent =
+          'Vista previa: abre este formulario desde Telegram para guardarlo.';
+        return;
+      }
+
+      enviar.disabled = true;
+      estado.textContent = 'Enviando al asistente…';
+
+      try {
+        tg.sendData(JSON.stringify(datos));
+      } catch (error) {
+        enviar.disabled = false;
+        estado.textContent = 'No se ha podido enviar.';
+      }
+    });
+  </script>
+</body>
+</html>
